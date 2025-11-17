@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Create-to-Earn — Single File Demo</title>
+
+<style>
+  :root{
+    --bg:#f3f6ff; --card:#ffffff; --muted:#6b7280; --accent:#2563eb; --success:#16a34a;
+  }
+  html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:#0f172a;}
+  /* Loader screen */
+  .loader-screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:linear-gradient(180deg,#eef2ff, #f8fafc);z-index:9999}
+  .loader-ball{width:96px;height:96px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--accent);box-shadow:0 8px 30px rgba(37,99,235,.18);animation:loaderPop 1s ease-in-out infinite}
+  .loader-dot{width:18px;height:18px;border-radius:50%;background:#fff}
+  @keyframes loaderPop{0%{transform:scale(1)}50%{transform:scale(0.78)}100%{transform:scale(1)}}
+  .loader-text{margin-top:14px;color:var(--muted);font-size:14px}
+
+  /* Layout */
+  .app{display:flex;min-height:100vh}
+  aside.sidebar{width:260px;background:var(--card);border-right:1px solid #e6edf8;padding:18px;box-sizing:border-box}
+  main.content{flex:1;padding:20px;box-sizing:border-box}
+  .logo{font-weight:700;color:var(--accent);font-size:18px;margin-bottom:6px}
+  .small{font-size:13px;color:var(--muted)}
+
+  /* nav buttons */
+  .nav-btn{display:block;width:100%;text-align:left;padding:10px 12px;border-radius:8px;border:none;background:transparent;margin-bottom:8px;cursor:pointer;font-weight:600;color:#0f172a}
+  .nav-btn:hover{background:#f1f7ff}
+  .nav-btn.active{background:#eef6ff;color:var(--accent)}
+
+  /* card */
+  .card{background:var(--card);border-radius:12px;padding:14px;box-shadow:0 4px 14px rgba(2,6,23,0.04);margin-bottom:14px}
+  .row{display:flex;gap:12px;align-items:center}
+  .muted{color:var(--muted)}
+  .btn{padding:8px 12px;border-radius:8px;border:none;background:var(--accent);color:white;cursor:pointer;font-weight:600}
+  .btn.secondary{background:#e6eefc;color:var(--accent)}
+  input[type="text"], input[type="password"], textarea, select {
+    width:100%;padding:10px;border:1px solid #e6edf8;border-radius:8px;box-sizing:border-box;font-size:14px;
+  }
+  textarea{min-height:90px;resize:vertical}
+  .flex{display:flex;gap:12px}
+  .stretch{flex:1}
+
+  /* posts */
+  .post{border:1px solid #edf2ff;padding:10px;border-radius:8px;background:#fff;margin-bottom:10px}
+  .post .meta{font-size:12px;color:var(--muted);margin-bottom:8px}
+
+  /* progress bar */
+  .progress-wrap{background:#e6eefc;border-radius:14px;height:18px;overflow:hidden}
+  .progress-inner{height:100%;width:0;background:var(--success);transition:width 0.25s}
+
+  /* responsive */
+  @media (max-width:880px){
+    aside.sidebar{display:none}
+    .content{padding:12px;margin-left:0}
+  }
+
+  /* small utilities */
+  .tiny{font-size:12px;color:var(--muted)}
+  .right{margin-left:auto}
+  .link{color:var(--accent);cursor:pointer;text-decoration:underline}
+  .center{display:flex;align-items:center;justify-content:center}
+</style>
+</head>
+
+<body>
+
+<!-- Loader: 5 seconds -->
+<div id="loader" class="loader-screen" aria-hidden="false">
+  <div class="loader-ball" role="img" aria-label="Loading">
+    <div class="loader-dot"></div>
+  </div>
+  <div class="loader-text">Preparing Create-to-Earn…</div>
+</div>
+
+<!-- AUTH / APP container -->
+<div id="root" style="display:none;">
+
+  <!-- Authentication modal area (shown before login) -->
+  <div id="auth-area" class="center" style="min-height:100vh;align-items:center;justify-content:center;display:flex;">
+    <div style="max-width:920px;width:96%;display:flex;gap:18px;align-items:stretch">
+      <div class="card" style="flex:1;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <div>
+            <div class="logo">Create to Earn</div>
+            <div class="small">Real-feel demo — client-side. Payments & file storage simulated locally.</div>
+          </div>
+          <div class="muted tiny">No signup data leaves your browser</div>
+        </div>
+
+        <!-- Login -->
+        <div style="margin-top:8px">
+          <h3 style="margin:0 0 8px 0">Login</h3>
+          <div class="small muted" style="margin-bottom:8px">Use an existing username and password</div>
+          <input id="login-username" type="text" placeholder="Username" />
+          <div style="height:8px"></div>
+          <input id="login-password" type="password" placeholder="Password" />
+          <div style="height:12px"></div>
+          <div style="display:flex;gap:8px">
+            <button class="btn" onclick="handleLogin()">Login</button>
+            <button class="btn secondary" onclick="populateDemo()">Demo</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="flex:1;">
+        <!-- Register -->
+        <h3 style="margin-top:0">Register</h3>
+        <div class="small muted" style="margin-bottom:8px">Create an account. Optionally enter someone's referral code.</div>
+        <input id="reg-username" type="text" placeholder="Choose a username" />
+        <div style="height:8px"></div>
+        <input id="reg-password" type="password" placeholder="Choose a password" />
+        <div style="height:8px"></div>
+        <input id="reg-ref" type="text" placeholder="Referral code (optional)" />
+        <div style="height:12px"></div>
+        <div style="display:flex;gap:8px">
+          <button class="btn" onclick="handleRegister()">Register & Start</button>
+          <button class="btn secondary" onclick="clearRegister()">Clear</button>
+        </div>
+        <div style="height:12px"></div>
+        <div class="small muted">When someone registers with your referral code, you receive $1 credit (client-side simulation).</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main App -->
+  <div id="app" style="display:none;">
+    <div class="app">
+      <aside class="sidebar">
+        <div style="display:flex;flex-direction:column">
+          <div class="logo">Create to Earn</div>
+          <div class="small muted" id="sidebar-user"></div>
+        </div>
+
+        <div style="height:12px"></div>
+
+        <button class="nav-btn active" id="nav-home" onclick="navigate('home')">Home</button>
+        <button class="nav-btn" id="nav-create" onclick="navigate('create')">Create</button>
+        <button class="nav-btn" id="nav-market" onclick="navigate('market')">Buy & Sell</button>
+        <button class="nav-btn" id="nav-earn" onclick="navigate('earn')">Earn</button>
+        <button class="nav-btn" id="nav-mine" onclick="navigate('mine')">Mine</button>
+        <button class="nav-btn" id="nav-ref" onclick="navigate('referral')">Referral</button>
+
+        <div style="flex:1"></div>
+
+        <div style="display:flex;gap:8px;flex-direction:column">
+          <button class="nav-btn" style="background:#fff1f0;color:#b91c1c" onclick="logout()">Logout</button>
+          <div class="tiny muted">App simulated locally — no server</div>
+        </div>
+      </aside>
+
+      <main class="content">
+        <!-- Home -->
+        <section id="page-home" class="page card">
+          <div style="display:flex;align-items:center;gap:12px">
+            <div>
+              <h2 style="margin:0">Welcome, <span id="home-username"></span></h2>
+              <div class="small muted">Everything runs in your browser for demo purposes.</div>
+            </div>
+            <div class="right" style="text-align:right">
+              <div class="small muted">Balance</div>
+              <div style="font-weight:800;font-size:20px">$<span id="home-balance">0.00</span></div>
+            </div>
+          </div>
+
+          <div style="height:14px"></div>
+
+          <div class="card">
+            <div style="display:flex;gap:12px;align-items:center">
+              <div style="flex:1">
+                <div class="small muted">Claimable mined amount</div>
+                <div style="font-weight:700">$<span id="home-mined">0.0000</span></div>
+              </div>
+              <div style="display:flex;gap:8px">
+                <button class="btn" onclick="startMining()">Quick Mine</button>
+                <button class="btn secondary" onclick="claimMined()">Claim Mined</button>
+              </div>
+            </div>
+          </div>
+
+          <div style="height:12px"></div>
+
+          <div class="card">
+            <h3 style="margin-top:0">Recent posts</h3>
+            <div id="posts-list" style="max-height:360px;overflow:auto"></div>
+          </div>
+        </section>
+
+        <!-- Create -->
+        <section id="page-create" class="page card" style="display:none">
+          <h2 style="margin-top:0">Create — Upload & Post</h2>
+          <div class="small muted">Upload files from your device and post. Each successful post gives you <strong>$0.10</strong>.</div>
+
+          <div style="height:12px"></div>
+
+          <div class="card">
+            <label class="tiny muted">Post text</label>
+            <textarea id="post-text" placeholder="Write something..."></textarea>
+            <div style="height:8px"></div>
+            <label class="tiny muted">Attach file (optional)</label>
+            <input id="post-file" type="file" />
+            <div style="height:12px"></div>
+            <div style="display:flex;gap:8px">
+              <button class="btn" onclick="createPost()">Post (earn $0.10)</button>
+              <button class="btn secondary" onclick="clearCreate()">Clear</button>
+            </div>
+          </div>
+
+          <div style="height:12px"></div>
+
+          <div class="card">
+            <h4 style="margin:0 0 8px 0">Your posts</h4>
+            <div id="my-posts"></div>
+          </div>
+        </section>
+
+        <!-- Market Buy & Sell -->
+        <section id="page-market" class="page card" style="display:none">
+          <h2 style="margin-top:0">Buy & Sell (Simulated)</h2>
+          <div class="small muted">List items for sale and buy with your balance (simulated — no real payments).</div>
+
+          <div style="height:12px"></div>
+
+          <div class="card">
+            <input id="item-title" type="text" placeholder="Item title (e.g. Logo design)" />
+            <div style="height:8px"></div>
+            <input id="item-price" type="text" placeholder="Price in USD (e.g. 5.00)" />
+            <div style="height:8px"></div>
+            <button class="btn" onclick="listItem()">List Item</button>
+          </div>
+
+          <div style="height:12px"></div>
+
+          <div class="card">
+            <h4 style="margin:0 0 8px 0">Market</h4>
+            <div id="market-list"></div>
+          </div>
+        </section>
+
+        <!-- Earn -->
+        <section id="page-earn" class="page card" style="display:none">
+          <h2 style="margin-top:0">Earn</h2>
+          <div class="small muted">Your balance and payout options.</div>
+
+          <div style="height:12px"></div>
+
+          <div class="card row">
+            <div>
+              <div class="tiny muted">Current balance</div>
+              <div style="font-weight:800;font-size:18px">$<span id="earn-balance">0.00</span></div>
+            </div>
+            <div class="right">
+              <div class="tiny muted">Minimum payout</div>
+              <div style="font-weight:700">$20.00</div>
+            </div>
+          </div>
+
+          <div style="height:12px"></div>
+
+          <div class="card">
+            <button class="btn" onclick="requestPayout()">Request Payout</button>
+            <div style="height:10px"></div>
+            <div class="tiny muted">Payouts are simulated. When you request payout, your balance moves to payout history and is cleared (client-side).</div>
+          </div>
+
+          <div style="height:12px"></div>
+
+          <div class="card">
+            <h4 style="margin:0 0 8px 0">Payout history</h4>
+            <div id="payout-history"></div>
+          </div>
+        </section>
+
+        <!-- Mine -->
+        <section id="page-mine" class="page card" style="display:none">
+          <h2 style="margin-top:0">Mining</h2>
+          <div class="small muted">Simulated mining: run mining sessions to accumulate claimable mined amount. Claim moves mined to balance.</div>
+
+          <div style="height:12px"></div>
+
+          <div class="card">
+            <div class="tiny muted">Mining progress</div>
+            <div style="height:8px"></div>
+            <div class="progress-wrap"><div id="mine-progress" class="progress-inner"></div></div>
+            <div style="height:12px"></div>
+            <div style="display:flex;gap:12px">
+              <button class="btn" id="mine-start" onclick="startMining()">Start Mining</button>
+              <button class="btn secondary" onclick="claimMined()">Claim Mined</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Referral -->
+        <section id="page-referral" class="page card" style="display:none">
+          <h2 style="margin-top:0">Referral</h2>
+          <div class="small muted">Invite friends — when they register with your referral code you get $1 (simulated).</div>
+
+          <div style="height:12px"></div>
+
+          <div class="card">
+            <div class="tiny muted">Your referral code</div>
+            <div style="font-weight:800;font-size:18px;margin-bottom:8px"><span id="my-ref-code"></span></div>
+            <div class="tiny muted">Referral link (copy and share)</div>
+            <input id="my-ref-link" type="text" readonly style="margin-top:8px" />
+            <div style="height:12px"></div>
+            <div class="tiny muted">Referrals</div>
+            <div id="my-referrals" style="margin-top:8px"></div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ------------------------
+  Single-file "Create to Earn" app
+  - All data stored in localStorage (users, posts, market)
+  - Works fully in-browser for demo/presentational use
+------------------------ */
+
+/* ---------- Utilities ---------- */
+const STORAGE = {
+  USERS: 'cte_users_v1',
+  CURRENT: 'cte_current_v1',
+  POSTS: 'cte_posts_v1',
+  MARKET: 'cte_market_v1'
+};
+
+function uid(prefix='id'){ return prefix + '_' + Math.random().toString(36).slice(2,10); }
+function nowISO(){ return new Date().toISOString(); }
+function formatMoney(n){ return Number(n || 0).toFixed(2); }
+function formatTiny(n){ return Number(n || 0).toFixed(4); }
+
+/* ---------- Simple persistent store helpers ---------- */
+function loadJSON(key){ try{ return JSON.parse(localStorage.getItem(key) || 'null'); }catch(e){return null;} }
+function saveJSON(key,val){ localStorage.setItem(key, JSON.stringify(val)); }
+
+/* ---------- App data structures ---------- */
+let USERS = loadJSON(STORAGE.USERS) || {};     // { username: {password, balance, mined, referralCode, referrals:[], posts:[], payouts:[] } }
+let POSTS = loadJSON(STORAGE.POSTS) || [];     // list of posts {id, author, text, fileName, fileDataUrl, createdAt}
+let MARKET = loadJSON(STORAGE.MARKET) || [];   // list of market items {id, title, price, seller, createdAt}
+let CURRENT = loadJSON(STORAGE.CURRENT) || null; // current username
+
+/* ---------- Save all when necessary ---------- */
+function persistAll(){ saveJSON(STORAGE.USERS, USERS); saveJSON(STORAGE.POSTS, POSTS); saveJSON(STORAGE.MARKET, MARKET); if(CURRENT) saveJSON(STORAGE.CURRENT, CURRENT); else localStorage.removeItem(STORAGE.CURRENT); }
+
+/* ---------- Helper: generate referral code ---------- */
+function genReferral(name){
+  const base = (name||'usr').replace(/[^a-z0-9]/ig,'').slice(0,4).toUpperCase();
+  const rnd = Math.random().toString(36).slice(2,6).toUpperCase();
+  return (base + rnd).padEnd(6,'X');
+}
+
+/* ---------- UI helpers ---------- */
+function el(id){ return document.getElementById(id); }
+function show(pageId){
+  document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
+  el('page-' + pageId).style.display = '';
+  // mark nav active
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  const navMap = {home:'nav-home', create:'nav-create', market:'nav-market', earn:'nav-earn', mine:'nav-mine', referral:'nav-ref'};
+  const navEl = document.getElementById(navMap[pageId]);
+  if(navEl) navEl.classList.add('active');
+}
+
+/* ---------- Authentication ---------- */
+function clearRegister(){
+  el('reg-username').value = ''; el('reg-password').value = ''; el('reg-ref').value = '';
+}
+function populateDemo(){
+  el('login-username').value = 'demo';
+  el('login-password').value = 'demo123';
+}
+
+/* Register */
+function handleRegister(){
+  const username = el('reg-username').value.trim();
+  const pw = el('reg-password').value;
+  const ref = el('reg-ref').value.trim().toUpperCase();
+
+  if(!username || !pw){ alert('Please provide username and password.'); return; }
+  if(USERS[username]){ alert('Username already exists. Choose another.'); return; }
+
+  const refCode = genReferral(username);
+  USERS[username] = {
+    password: pw,
+    balance: 0.0,
+    mined: 0.0,
+    referralCode: refCode,
+    referrals: [],
+    posts: [],
+    payouts: []
+  };
+
+  // handle referral credit
+  if(ref){
+    const refOwner = Object.values(USERS).find(u => u.referralCode === ref);
+    if(refOwner){
+      // credit $1 to the referrer
+      refOwner.balance = Number((Number(refOwner.balance) + 1).toFixed(2));
+      refOwner.referrals.push(username);
+      alert('Registered. Referrer has been credited $1.');
+    } else {
+      alert('Referral code not found, proceeding without referral credit.');
+    }
+  }
+
+  CURRENT = username;
+  persistAll();
+  bootIntoApp();
+}
+
+/* Login */
+function handleLogin(){
+  const username = el('login-username').value.trim();
+  const pw = el('login-password').value;
+  if(!username || !pw){ alert('Please enter credentials.'); return; }
+  const user = USERS[username];
+  if(!user || user.password !== pw){ alert('Invalid username or password.'); return; }
+  CURRENT = username;
+  persistAll();
+  bootIntoApp();
+}
+
+/* Logout */
+function logout(){
+  if(!confirm('Logout?')) return;
+  CURRENT = null;
+  persistAll();
+  // refresh to auth screen
+  window.location.reload();
+}
+
+/* ---------- Boot / UI populate ---------- */
+function bootIntoApp(){
+  // hide auth area, show app
+  el('auth-area').style.display = 'none';
+  el('app').style.display = '';
+  updateSidebarUser();
+  refreshAllViews();
+  show('home');
+}
+
+/* ---------- Posting / Create ---------- */
+async function createPost(){
+  if(!CURRENT){ alert('You must be logged in.'); return; }
+  const text = el('post-text').value.trim();
+  const fileInput = el('post-file');
+  let fileDataUrl = null, fileName = null;
+  if(fileInput.files && fileInput.files[0]){
+    const f = fileInput.files[0];
+    fileName = f.name;
+    fileDataUrl = await readFileAsDataURL(f);
+  }
+
+  if(!text && !fileDataUrl){ alert('Add text or attach a file before posting.'); return; }
+
+  const p = { id: uid('post'), author: CURRENT, text, fileName, fileDataUrl, createdAt: nowISO() };
+  POSTS.unshift(p);
+  // credit user $0.10 per post
+  USERS[CURRENT].balance = Number((Number(USERS[CURRENT].balance) + 0.10).toFixed(2));
+  USERS[CURRENT].posts.unshift(p);
+  persistAll();
+  el('post-text').value = ''; el('post-file').value = '';
+  alert('Post created — you earned $0.10');
+  refreshAllViews();
+}
+
+function readFileAsDataURL(file){
+  return new Promise((res,rej)=>{
+    const r = new FileReader();
+    r.onload = ()=>res(r.result);
+    r.onerror = ()=>rej('error');
+    r.readAsDataURL(file);
+  });
+}
+
+/* ---------- Market (Buy & Sell) ---------- */
+function listItem(){
+  const title = el('item-title').value.trim();
+  const priceStr = el('item-price').value.trim();
+  const price = Number(priceStr);
+  if(!title || !price || isNaN(price) || price <= 0){ alert('Enter valid title and price'); return; }
+  const item = { id: uid('itm'), title, price: Number(price.toFixed(2)), seller: CURRENT, createdAt: nowISO() };
+  MARKET.unshift(item);
+  persistAll();
+  el('item-title').value=''; el('item-price').value='';
+  refreshMarket();
+}
+
+function buyItem(id){
+  if(!CURRENT){ alert('Login required'); return; }
+  const item = MARKET.find(i=>i.id===id);
+  if(!item){ alert('Item not found'); return; }
+  if(USERS[CURRENT].balance < item.price){ alert('Insufficient balance to buy this item.'); return; }
+  if(!confirm(`Buy "${item.title}" for $${item.price}?`)) return;
+  USERS[CURRENT].balance = Number((USERS[CURRENT].balance - item.price).toFixed(2));
+  // credit seller
+  if(USERS[item.seller]){
+    USERS[item.seller].balance = Number((Number(USERS[item.seller].balance) + item.price).toFixed(2));
+  }
+  // remove from market
+  MARKET = MARKET.filter(i=>i.id!==id);
+  persistAll();
+  alert('Purchase complete (simulated).');
+  refreshMarket();
+  refreshAllViews();
+}
+
+/* ---------- Mining ---------- */
+let miningInterval = null;
+let miningProgress = 0;
+function startMining(){
+  if(!CURRENT){ alert('Login required'); return; }
+  if(miningInterval){ alert('Mining already in progress'); return; }
+  miningProgress = 0;
+  el('mine-progress').style.width = '0%';
+  el('mine-start').innerText = 'Mining...';
+  miningInterval = setInterval(()=>{
+    miningProgress += Math.random()*12; // random progress increments
+    if(miningProgress >= 100){
+      clearInterval(miningInterval); miningInterval = null;
+      el('mine-start').innerText = 'Start Mining';
+      el('mine-progress').style.width = '0%';
+      // reward small mined amount between 0.05 - 0.2
+      const minedReward = Number((0.05 + Math.random()*0.15).toFixed(4));
+      USERS[CURRENT].mined = Number((Number(USERS[CURRENT].mined) + minedReward).toFixed(4));
+      persistAll();
+      alert(`Mining complete — you mined ${minedReward} (claimable).`);
+      refreshAllViews();
+    } else {
+      el('mine-progress').style.width = Math.min(100, miningProgress) + '%';
+    }
+  }, 300);
+}
+
+function claimMined(){
+  if(!CURRENT){ alert('Login required'); return; }
+  const m = Number(USERS[CURRENT].mined || 0);
+  if(m <= 0){ alert('No mined amount to claim'); return; }
+  USERS[CURRENT].balance = Number((Number(USERS[CURRENT].balance) + m).toFixed(4));
+  USERS[CURRENT].mined = 0;
+  persistAll();
+  alert('Mined amount claimed to your balance.');
+  refreshAllViews();
+}
+
+/* ---------- Payouts ---------- */
+function requestPayout(){
+  if(!CURRENT){ alert('Login required'); return; }
+  const bal = Number(USERS[CURRENT].balance || 0);
+  if(bal < 20){ alert('Minimum payout is $20'); return; }
+  const payout = Number(bal.toFixed(2));
+  USERS[CURRENT].payouts.unshift({id: uid('payout'), amount: payout, at: nowISO()});
+  USERS[CURRENT].balance = 0;
+  persistAll();
+  alert('Payout requested (simulated).');
+  refreshAllViews();
+}
+
+/* ---------- Referral view ---------- */
+function copyReferralLink(){
+  const link = el('my-ref-link');
+  link.select();
+  try{ document.execCommand('copy'); alert('Referral link copied'); }catch(e){ alert('Copy failed — selected the link, copy manually'); }
+}
+
+/* ---------- UI Rendering: posts, market, user info ---------- */
+function refreshAllViews(){
+  // Sidebar user
+  updateSidebarUser();
+
+  // Home
+  if(CURRENT){
+    el('home-username').innerText = CURRENT;
+    el('home-balance').innerText = formatMoney(USERS[CURRENT].balance);
+    el('home-mined').innerText = formatTiny(USERS[CURRENT].mined);
+  }
+
+  // Posts: global
+  const postsList = el('posts-list');
+  postsList.innerHTML = '';
+  if(POSTS.length === 0){
+    postsList.innerHTML = '<div class="tiny muted">No posts yet — be the first to create one.</div>';
+  } else {
+    for(const p of POSTS){
+      const wrap = document.createElement('div'); wrap.className='post';
+      const meta = document.createElement('div'); meta.className='meta';
+      meta.innerText = `${p.author} · ${new Date(p.createdAt).toLocaleString()}`;
+      const txt = document.createElement('div'); txt.innerText = p.text || '';
+      wrap.appendChild(meta); wrap.appendChild(txt);
+      if(p.fileName && p.fileDataUrl){
+        const a = document.createElement('a');
+        a.href = p.fileDataUrl; a.download = p.fileName; a.innerText = 'Download attachment';
+        a.className='link';
+        const fdiv = document.createElement('div'); fdiv.style.marginTop='8px'; fdiv.appendChild(a);
+        wrap.appendChild(fdiv);
+      }
+      postsList.appendChild(wrap);
+    }
+  }
+
+  // My posts
+  const myPosts = el('my-posts'); myPosts.innerHTML='';
+  const userPosts = POSTS.filter(x=>x.author===CURRENT);
+  if(userPosts.length===0) myPosts.innerHTML = '<div class="tiny muted">You have not posted yet.</div>';
+  else {
+    userPosts.forEach(p=>{
+      const d = document.createElement('div'); d.className='post';
+      d.innerHTML = `<div class="meta">${new Date(p.createdAt).toLocaleString()}</div><div>${p.text||''}</div>` +
+                    (p.fileName ? `<div style="margin-top:8px"><a class="link" href="${p.fileDataUrl}" download="${p.fileName}">${p.fileName}</a></div>` : '');
+      myPosts.appendChild(d);
+    });
+  }
+
+  // Market
+  refreshMarket();
+
+  // Payout history
+  const ph = el('payout-history'); ph.innerHTML='';
+  const payouts = (USERS[CURRENT].payouts || []);
+  if(payouts.length===0) ph.innerHTML = '<div class="tiny muted">No payouts yet</div>';
+  else payouts.forEach(p => {
+    const r = document.createElement('div'); r.className='tiny muted'; r.style.marginBottom='8px';
+    r.innerText = `$${Number(p.amount).toFixed(2)} — ${new Date(p.at).toLocaleString()}`; ph.appendChild(r);
+  });
+
+  // Earn balance
+  el('earn-balance').innerText = formatMoney(USERS[CURRENT].balance);
+
+  // Referral area
+  el('my-ref-code').innerText = USERS[CURRENT].referralCode;
+  const refLink = window.location.origin + window.location.pathname + '?ref=' + USERS[CURRENT].referralCode;
+  el('my-ref-link').value = refLink;
+  const refers = USERS[CURRENT].referrals || [];
+  el('my-referrals').innerHTML = refers.length ? refers.map(r=>`<div class="tiny muted">• ${r}</div>`).join('') : '<div class="tiny muted">No referrals yet</div>';
+}
+
+/* ---------- Market refresh ---------- */
+function refreshMarket(){
+  const ml = el('market-list'); ml.innerHTML='';
+  if(MARKET.length === 0){ ml.innerHTML = '<div class="tiny muted">No items listed</div>'; return; }
+  MARKET.forEach(item=>{
+    const wrap = document.createElement('div'); wrap.className='post';
+    const meta = document.createElement('div'); meta.className='meta';
+    meta.innerText = `${item.seller} · ${new Date(item.createdAt).toLocaleString()}`;
+    const title = document.createElement('div'); title.style.fontWeight='700'; title.style.marginBottom='6px';
+    title.innerText = item.title;
+    const price = document.createElement('div'); price.className='tiny muted'; price.innerText = `$${Number(item.price).toFixed(2)}`;
+    const btnWrap = document.createElement('div'); btnWrap.style.marginTop='8px';
+    const buyBtn = document.createElement('button'); buyBtn.className='btn'; buyBtn.innerText='Buy';
+    buyBtn.onclick = ()=>{ buyItem(item.id); };
+    btnWrap.appendChild(buyBtn);
+    wrap.appendChild(meta); wrap.appendChild(title); wrap.appendChild(price); wrap.appendChild(btnWrap);
+    ml.appendChild(wrap);
+  });
+}
+
+/* ---------- Navigation ---------- */
+function navigate(page){
+  show(page);
+  if(page==='home') refreshAllViews();
+  if(page==='create') refreshAllViews();
+  if(page==='market') refreshMarket();
+  if(page==='earn') refreshAllViews();
+  if(page==='mine') refreshAllViews();
+  if(page==='referral') refreshAllViews();
+}
+
+/* ---------- Helpers for initial load & referral param ---------- */
+function inspectReferralParam(){
+  const params = new URLSearchParams(window.location.search);
+  return params.get('ref');
+}
+
+/* ---------- Startup: hide loader after 5s, then show auth or app ---------- */
+window.addEventListener('DOMContentLoaded', ()=>{
+  // 5-second loader
+  setTimeout(()=> {
+    const loader = el('loader'); loader.style.display='none';
+    el('root').style.display='';
+    // check if user already logged in
+    if(CURRENT && USERS[CURRENT]){
+      // if url contains ?ref=CODE and user not logged in (new visitor), we will prefill registration ref field
+      bootIntoApp();
+    } else {
+      // Show auth area
+      el('auth-area').style.display='';
+      // If referral code in URL, pre-fill reg-ref
+      const rp = inspectReferralParam();
+      if(rp) el('reg-ref').value = rp.toUpperCase();
+    }
+  }, 5000);
+});
+
+/* ---------- Additional UI actions ---------- */
+function clearCreate(){ el('post-text').value=''; el('post-file').value=''; }
+function refreshAllLocal(){ persistAll(); refreshAllViews(); }
+
+/* ---------- Wire up global functions (so buttons can call them) ---------- */
+window.handleLogin = handleLogin;
+window.handleRegister = handleRegister;
+window.populateDemo = populateDemo;
+window.clearRegister = clearRegister;
+window.createPost = createPost;
+window.listItem = listItem;
+window.buyItem = buyItem;
+window.startMining = startMining;
+window.claimMined = claimMined;
+window.claimMined = claimMined;
+window.requestPayout = requestPayout;
+window.navigate = navigate;
+window.logout = logout;
+window.refreshAllViews = refreshAllViews;
+window.copyReferralLink = copyReferralLink;
+
+/* ---------- If someone is already logged in (CURRENT), automatically boot later (at loader hide) ---------- */
+if(CURRENT && USERS[CURRENT]) {
+  // nothing here — boot handled after loader timeout
+}
+
+/* ---------- Expose for debugging (optional) ---------- */
+window._CTE = {USERS, POSTS, MARKET, CURRENT, persistAll, refreshAllViews};
+
+</script>
+</body>
+</html>
